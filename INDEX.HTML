@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smart Drain Blockage Locator & Flood Alert System — real-time monitoring dashboard for drain water level, flow rate, and blockage detection.">
+
+    <title>Smart Drain Blockage Locator & Flood Alert System</title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0066cc">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+    <div id="alertBanner" class="alert-banner hidden">
+        ⚠ <span id="alertBannerText">Flood risk detected</span>
+    </div>
+
+    <header>
+        <h1 data-i18n="header.title">Smart Drain Blockage Locator & Flood Alert System</h1>
+        <p data-i18n="header.subtitle">Detect • Identify • Alert • Prevent Flooding</p>
+    </header>
+
+    <nav>
+        <ul>
+            <li><a href="#dashboard" data-i18n="nav.dashboard">Dashboard</a></li>
+            <li><a href="#features" data-i18n="nav.features">Features</a></li>
+            <li><a href="#diagram" data-i18n="nav.sensorMap">Sensor Map</a></li>
+            <li><a href="#places-map" data-i18n="nav.areaMap">Area Map</a></li>
+            <li><a href="alerts.html" data-i18n="nav.alerts">Alert History</a></li>
+            <li><a href="report.html" data-i18n="nav.report">Report</a></li>
+            <li><a href="#team" data-i18n="nav.team">Team</a></li>
+        </ul>
+    </nav>
+
+    <section id="dashboard">
+        <div class="card">
+            <h2 data-i18n="h.systemStatus">System Status</h2>
+
+            <p>
+                <strong>Status:</strong>
+                <span id="status" class="status-badge normal">Connecting...</span>
+            </p>
+
+            <p><strong>Water Level:</strong> <span id="waterLevelText">--</span>%</p>
+
+            <div class="progress-bar">
+                <div id="waterLevelBar" class="progress-fill" style="width:0%;"></div>
+            </div>
+
+            <div class="stat-grid">
+                <div class="stat-tile">
+                    <div class="value"><span id="flowRate">--</span> <small>L/min</small></div>
+                    <div class="label">Flow Rate</div>
+                </div>
+
+                <div class="stat-tile">
+                    <div class="value" id="rainStatus">--</div>
+                    <div class="label">Rain Status</div>
+                </div>
+
+                <div class="stat-tile">
+                    <div class="value" id="blockageStatus">--</div>
+                    <div class="label">Blockage</div>
+                </div>
+
+                <div class="stat-tile">
+                    <div class="value" id="location">--</div>
+                    <div class="label">Location</div>
+                </div>
+            </div>
+
+            <div class="ai-alert" id="aiAlertBox">
+                <strong>AI Alert Summary:</strong>
+                <p id="aiAlertText" class="skeleton-text">Waiting for first reading...</p>
+            </div>
+
+            <div class="confidence-box">
+                <div class="confidence-label">
+                    <strong>Blockage Confidence</strong>
+                    <span id="confidenceScore">0%</span>
+                </div>
+                <div class="confidence-bar">
+                    <div id="confidenceBar" class="confidence-fill normal" style="width:0%;"></div>
+                </div>
+            </div>
+
+            <div class="ai-alert forecast-alert">
+                <strong>📊 Predictive Forecast:</strong>
+                <p id="predictiveForecastText">Gathering data...</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="h.waterHistory">Water Level History</h2>
+            <canvas id="historyChart" height="90"></canvas>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="h.nearbyRisk">Nearby Area Flood Risk</h2>
+            <p class="diagram-note">Live flood-risk estimate for drains in nearby areas, updated every cycle.</p>
+            <div class="nearby-list" id="nearbyList"></div>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="h.whatsapp">📱 WhatsApp Blockage Alerts</h2>
+            <p class="diagram-note">Add a number to get a WhatsApp message the moment a blockage or flood risk is detected.</p>
+
+            <div class="whatsapp-form">
+                <input type="tel" id="whatsappInput" placeholder="+91 98765 43210" autocomplete="off">
+                <button id="whatsappSubscribeBtn">Subscribe</button>
+            </div>
+            <p id="whatsappFormError" class="whatsapp-error hidden"></p>
+
+            <div class="whatsapp-list" id="whatsappList"></div>
+            <p class="diagram-note" id="whatsappEmptyNote">No numbers subscribed yet.</p>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="h.email">📧 Email Alerts</h2>
+            <p class="diagram-note">Add an email to get notified the moment a blockage or flood risk is detected.</p>
+
+            <div class="whatsapp-form">
+                <input type="email" id="emailInput" placeholder="you@example.com" autocomplete="off">
+                <button id="emailSubscribeBtn">Subscribe</button>
+            </div>
+            <p id="emailFormError" class="whatsapp-error hidden"></p>
+
+            <div class="whatsapp-list" id="emailList"></div>
+            <p class="diagram-note" id="emailEmptyNote">No emails subscribed yet.</p>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="h.export">📄 Export Report</h2>
+            <p class="diagram-note">Download the current readings and full alert history as a CSV file.</p>
+            <button id="exportCsvBtn" class="export-btn">⬇ Export CSV Report</button>
+
+            <p class="diagram-note" style="margin-top:18px;">Don't want to wait for a real danger reading? Trigger a test one instantly:</p>
+            <button id="simulateAlertBtn" class="export-btn simulate-btn">🧪 Simulate Test Alert</button>
+        </div>
+
+        <div class="card">
+            <h2>📷 Blockage Camera</h2>
+            <p class="diagram-note">Live photo from the ESP32-CAM mounted in the drain, captured automatically when a blockage is detected.</p>
+
+            <div class="camera-frame">
+                <img id="blockagePhoto" class="camera-photo hidden" alt="Latest blockage photo">
+                <div id="cameraPlaceholder" class="camera-placeholder">
+                    <span style="font-size:2rem;">📷</span>
+                    <p>No photo yet — waiting for the next blockage capture</p>
+                </div>
+            </div>
+            <p class="diagram-note" id="cameraTimestamp"></p>
+        </div>
+    </section>
+
+    <section id="features">
+        <h2 style="text-align:center;margin-bottom:24px;">How It Works</h2>
+        <div class="features">
+            <div class="feature-box" data-title="Ultrasonic Water Level Sensor" data-desc="Measures the height of water inside the drain using sound wave reflection. Continuously reports the water level percentage so the system can detect rising levels before they cause flooding.">
+                🌊<br>Ultrasonic Water Level Sensor
+            </div>
+            <div class="feature-box" data-title="Flow Rate Sensor" data-desc="Tracks how fast water is moving through the drain (in L/min). A sudden drop in flow rate while water level rises is a strong sign of a blockage further down the pipe.">
+                💧<br>Flow Rate Sensor
+            </div>
+            <div class="feature-box" data-title="Rain Detection Sensor" data-desc="Detects active rainfall in the area. Combined with water level and flow data, this helps the system tell the difference between normal rain runoff and an actual blockage-caused flood risk.">
+                🌧️<br>Rain Detection Sensor
+            </div>
+            <div class="feature-box" data-title="WiFi / GSM Alert Module" data-desc="Sends real-time alerts to the dashboard (and optionally SMS) when water level or blockage risk crosses a danger threshold, so action can be taken before flooding occurs.">
+                📡<br>WiFi / GSM Alert Module
+            </div>
+            <div class="feature-box" data-title="Nearby Area Flood Detection" data-desc="Extends monitoring beyond a single drain by tracking water level, flow rate, and rain rate from nearby drain nodes too. Each nearby area gets its own live risk status (Safe / Watch / Danger), so you can see flooding risk building up in the surrounding area before it reaches you.">
+                🗺️<br>Nearby Area Flood Detection
+            </div>
+            <div class="feature-box" data-title="WhatsApp Blockage Alerts" data-desc="Anyone can subscribe a phone number on the dashboard. The moment a blockage or flood risk is detected, the backend sends a WhatsApp message straight to that number via the Twilio WhatsApp API — so people get warned even if they aren't looking at the dashboard.">
+                💬<br>WhatsApp Blockage Alerts
+            </div>
+            <div class="feature-box" data-title="Blockage Camera" data-desc="An ESP32-CAM module mounted inside the protective cage captures a photo of the drain the moment a blockage is detected, and uploads it to the dashboard automatically — so you can actually see what's blocking the drain, not just the sensor numbers.">
+                📷<br>Blockage Camera
+            </div>
+        </div>
+    </section>
+
+    <section id="diagram">
+        <div class="card">
+            <h2 data-i18n="h.sensorPlacement">Sensor Placement Map</h2>
+            <svg viewBox="0 0 800 200" class="sensor-diagram" role="img" aria-label="Drain pipe with three sensors">
+                <line x1="40" y1="100" x2="760" y2="100" class="pipe-line"/>
+
+                <g class="sensor-node" id="sensorNode1">
+                    <circle cx="160" cy="100" r="14"/>
+                    <text x="160" y="140">Sensor 1</text>
+                </g>
+
+                <g class="sensor-node" id="sensorNode2">
+                    <circle cx="400" cy="100" r="14"/>
+                    <text x="400" y="140">Sensor 2</text>
+                </g>
+
+                <g class="sensor-node" id="sensorNode3">
+                    <circle cx="640" cy="100" r="14"/>
+                    <text x="640" y="140">Sensor 3</text>
+                </g>
+            </svg>
+            <p class="diagram-note" id="diagramNote">Blockage location will highlight here when detected.</p>
+        </div>
+    </section>
+
+    <section id="places-map">
+        <div class="card">
+            <h2 data-i18n="h.areaSensorMap">Area Sensor Map</h2>
+            <p class="diagram-note">Live flood risk shown right on the map — click a location to open its full sensor page.</p>
+
+            <svg viewBox="0 0 800 420" class="area-map" role="img" aria-label="Map of monitored drain locations">
+                <rect x="0" y="0" width="800" height="420" class="map-bg"/>
+                <ellipse cx="230" cy="330" rx="130" ry="65" class="map-lake"/>
+                <path d="M 20 260 L 260 210 L 470 250 Q 560 265 780 300" class="map-road"/>
+                <path d="M 500 20 L 470 250" class="map-road map-road-secondary"/>
+
+                <a href="place.html?id=0" aria-label="Kamareddy Town, main location — open sensor page">
+                    <g class="map-pin" data-place-index="0">
+                        <circle cx="430" cy="150" r="15" class="map-pin-dot" id="pinDot0"/>
+                        <circle cx="430" cy="150" r="15" class="map-pin-ring"/>
+                        <text x="430" y="117" class="map-pin-label">Kamareddy Town</text>
+                        <text x="430" y="180" class="map-pin-risk" id="pinRisk0">Safe</text>
+                    </g>
+                </a>
+
+                <a href="place.html?id=1" aria-label="Ashok Nagar — open sensor page">
+                    <g class="map-pin" data-place-index="1">
+                        <circle cx="620" cy="90" r="13" class="map-pin-dot" id="pinDot1"/>
+                        <circle cx="620" cy="90" r="13" class="map-pin-ring"/>
+                        <text x="620" y="59" class="map-pin-label">Ashok Nagar</text>
+                        <text x="620" y="118" class="map-pin-risk" id="pinRisk1">Safe</text>
+                    </g>
+                </a>
+
+                <a href="place.html?id=2" aria-label="Devunipally — open sensor page">
+                    <g class="map-pin" data-place-index="2">
+                        <circle cx="230" cy="330" r="13" class="map-pin-dot" id="pinDot2"/>
+                        <circle cx="230" cy="330" r="13" class="map-pin-ring"/>
+                        <text x="230" y="362" class="map-pin-label">Devunipally</text>
+                        <text x="230" y="378" class="map-pin-risk" id="pinRisk2">Safe</text>
+                    </g>
+                </a>
+
+                <a href="place.html?id=3" aria-label="Sadashivanagar — open sensor page">
+                    <g class="map-pin" data-place-index="3">
+                        <circle cx="470" cy="250" r="13" class="map-pin-dot" id="pinDot3"/>
+                        <circle cx="470" cy="250" r="13" class="map-pin-ring"/>
+                        <text x="470" y="277" class="map-pin-label">Sadashivanagar</text>
+                        <text x="470" y="293" class="map-pin-risk" id="pinRisk3">Safe</text>
+                    </g>
+                </a>
+
+                <a href="place.html?id=4" aria-label="Lingampally — open sensor page">
+                    <g class="map-pin" data-place-index="4">
+                        <circle cx="740" cy="305" r="13" class="map-pin-dot" id="pinDot4"/>
+                        <circle cx="740" cy="305" r="13" class="map-pin-ring"/>
+                        <text x="740" y="332" class="map-pin-label">Lingampally</text>
+                        <text x="740" y="348" class="map-pin-risk" id="pinRisk4">Safe</text>
+                    </g>
+                </a>
+            </svg>
+
+            <div class="map-legend">
+                <span><i class="legend-dot normal"></i> Safe</span>
+                <span><i class="legend-dot warning"></i> Watch</span>
+                <span><i class="legend-dot danger"></i> Danger</span>
+            </div>
+        </div>
+    </section>
+
+    <section id="team">
+        <div class="card team">
+            <h2 data-i18n="h.projectBy">Project By</h2>
+
+            <p>
+                Anshul Jaksani
+                <br><br>
+                Sannith dasari
+            </p>
+        </div>
+    </section>
+
+    <footer>
+        <h3>Smart Drain Blockage Locator & Flood Alert System</h3>
+
+        <p>
+            Monitoring Kamareddy's Drains, Safer Streets for All ©
+            <span id="year"></span>
+        </p>
+    </footer>
+
+    <div id="featureModal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <button id="modalClose" class="modal-close">✕</button>
+            <h3 id="modalTitle"></h3>
+            <p id="modalDesc"></p>
+        </div>
+    </div>
+
+    <button id="themeToggle" class="theme-toggle" title="Toggle dark mode">🌙</button>
+    <button id="langToggle" class="lang-toggle" title="Change language">🌐 EN</button>
+
+    <button id="chatToggle" class="chat-toggle" title="Ask the Drain Assistant">
+        💬
+        <span id="chatBadge" class="chat-badge hidden">0</span>
+    </button>
+
+    <div id="chatWindow" class="chat-window hidden">
+        <div class="chat-header">
+            <span>🤖 Drain Assistant <small class="chat-status-dot" title="Online"></small></span>
+            <div class="chat-header-actions">
+                <button id="chatClear" class="chat-clear" title="Clear chat">🗑️</button>
+                <button id="chatClose" class="chat-close" title="Close">✕</button>
+            </div>
+        </div>
+
+        <div id="chatMessages" class="chat-messages">
+            <div class="chat-message bot">
+                <span class="chat-avatar">🤖</span>
+                <div class="chat-bubble">
+                    <div class="chat-text">👋 Hi! I'm the assistant for the <strong>Smart Drainage System</strong>.
+                    It locates blockages and tracks rain rate and flow rate to catch flood risk early.
+                    Ask me how each sensor works, what this project is used for, or check the current water level, blockage location, rain rate, or flow rate.</div>
+                    <span class="chat-time"></span>
+                </div>
+            </div>
+        </div>
+
+        <div id="chatSuggestions" class="chat-suggestions"></div>
+
+        <div class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="Type a question..." autocomplete="off">
+            <button id="chatSend" title="Send">➤</button>
+        </div>
+    </div>
+
+        <script src="script.js"></script>
+        <script>
+// ============================================================
+// Drain Assistant Chatbot
+// Smart Drainage System — Kamareddy
+//
+// This file is standalone: it reads live readings straight from the
+// dashboard's DOM elements (waterLevelText, flowRate, etc.) rather than
+// depending on script.js internals, so load order relative to script.js
+// doesn't matter much. It exposes pushProactiveAlert() globally, which
+// script.js calls to push a message into the chat when danger is detected.
+// ============================================================
+
+const chatToggle = document.getElementById("chatToggle");
+const chatWindow = document.getElementById("chatWindow");
+const chatClose = document.getElementById("chatClose");
+const chatClear = document.getElementById("chatClear");
+const chatBadge = document.getElementById("chatBadge");
+const chatMessages = document.getElementById("chatMessages");
+const chatSuggestions = document.getElementById("chatSuggestions");
+const chatInput = document.getElementById("chatInput");
+const chatSend = document.getElementById("chatSend");
+
+let chatHistory = [];
+let unreadCount = 0;
+let lastAlertStatus = "normal"; // tracks transitions so we don't spam proactive alerts every cycle
+
+const DEFAULT_SUGGESTIONS = [
+    "How do the sensors work?",
+    "What are the uses of this project?",
+    "Current water level?",
+    "Any nearby flooding?"
+];
+
+if (!chatToggle || !chatWindow || !chatClose || !chatMessages || !chatInput || !chatSend) {
+    console.error(
+        "Drain Assistant: one or more chat elements are missing from index.html. " +
+        "Check that #chatToggle, #chatWindow, #chatClose, #chatMessages, #chatInput, #chatSend all exist."
+    );
+} else {
+
+    chatToggle.addEventListener("click", () => {
+        chatWindow.classList.toggle("hidden");
+        if (!chatWindow.classList.contains("hidden")) {
+            chatInput.focus();
+            showToast("Drain Assistant chat opened");
+            clearUnread();
+        } else {
+            showToast("Drain Assistant chat closed");
+        }
+    });
+
+    chatClose.addEventListener("click", () => {
+        chatWindow.classList.add("hidden");
+    });
+
+    if (chatClear) {
+        chatClear.addEventListener("click", () => {
+            chatMessages.innerHTML = "";
+            chatHistory = [];
+            addChatMessage(
+                "👋 Chat cleared. Ask me anything about the Smart Drainage System — how it works, sensors, or live readings.",
+                "bot"
+            );
+            renderSuggestions(DEFAULT_SUGGESTIONS);
+            showToast("Chat cleared");
+        });
+    }
+
+    chatSend.addEventListener("click", sendChatMessage);
+    chatInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sendChatMessage();
+    });
+
+    renderSuggestions(DEFAULT_SUGGESTIONS);
+}
+
+function clearUnread() {
+    unreadCount = 0;
+    if (chatBadge) {
+        chatBadge.classList.add("hidden");
+        chatBadge.innerText = "0";
+    }
+}
+
+function bumpUnread() {
+    if (!chatWindow || !chatWindow.classList.contains("hidden")) return;
+    unreadCount++;
+    if (chatBadge) {
+        chatBadge.innerText = unreadCount > 9 ? "9+" : String(unreadCount);
+        chatBadge.classList.remove("hidden");
+    }
+}
+
+function formatTime() {
+    return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function addChatMessage(text, sender, opts = {}) {
+    const wrapper = document.createElement("div");
+    wrapper.classList.add("chat-message", sender);
+    if (opts.alert) wrapper.classList.add("alert");
+
+    const avatar = document.createElement("span");
+    avatar.classList.add("chat-avatar");
+    avatar.innerText = sender === "user" ? "🧑" : (opts.alert ? "⚠️" : "🤖");
+
+    const bubble = document.createElement("div");
+    bubble.classList.add("chat-bubble");
+
+    const textEl = document.createElement("div");
+    textEl.classList.add("chat-text");
+    textEl.innerText = text;
+
+    const timeEl = document.createElement("span");
+    timeEl.classList.add("chat-time");
+    timeEl.innerText = formatTime();
+
+    bubble.appendChild(textEl);
+    bubble.appendChild(timeEl);
+    wrapper.appendChild(avatar);
+    wrapper.appendChild(bubble);
+    chatMessages.appendChild(wrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    if (sender === "bot") bumpUnread();
+
+    return wrapper;
+}
+
+function renderSuggestions(list) {
+    if (!chatSuggestions) return;
+    chatSuggestions.innerHTML = "";
+    list.forEach((q) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chat-chip";
+        chip.innerText = q;
+        chip.addEventListener("click", () => {
+            chatInput.value = q;
+            sendChatMessage();
+        });
+        chatSuggestions.appendChild(chip);
+    });
+}
+
+// Pushes a proactive alert straight into the chat when danger is first detected,
+// even if the chat window is closed — badge lets the user know something needs attention.
+function pushProactiveAlert(reading) {
+    if (!chatMessages) return;
+    const msg = `⚠ Blockage / flood risk detected! Water level ${reading.waterLevel}%, flow rate ${reading.flowRate} L/min, near ${reading.location}. Please check the dashboard.`;
+    addChatMessage(msg, "bot", { alert: true });
+}
+
+// ============================================================
+// WhatsApp Blockage Alerts
+// Subscribers are stored locally and (if the backend + Twilio are
+// configured) are messaged over WhatsApp the moment danger is detected.
+// ============================================================
+
+const whatsappInput = document.getElementById("whatsappInput");
+const whatsappSubscribeBtn = document.getElementById("whatsappSubscribeBtn");
+const whatsappFormError = document.getElementById("whatsappFormError");
+const whatsappList = document.getElementById("whatsappList");
+const whatsappEmptyNote = document.getElementById("whatsappEmptyNote");
+
+const WHATSAPP_STORAGE_KEY = "drainWhatsappSubscribers";
+let whatsappSubscribers = [];
+
+try {
+    whatsappSubscribers = JSON.parse(localStorage.getItem(WHATSAPP_STORAGE_KEY)) || [];
+} catch (err) {
+    whatsappSubscribers = [];
+}
+
+function isValidPhone(number) {
+    // Accepts +country code and 8-15 digits total, spaces allowed while typing
+    const cleaned = number.replace(/[\s-]/g, "");
+    return /^\+?[1-9]\d{7,14}$/.test(cleaned);
+}
+
+function renderWhatsappList() {
+    if (!whatsappList) return;
+    whatsappList.innerHTML = "";
+
+    whatsappSubscribers.forEach((number) => {
+        const chip = document.createElement("div");
+        chip.className = "whatsapp-chip";
+        chip.innerHTML = `<span>📱 ${number}</span>`;
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.title = "Remove";
+        removeBtn.innerText = "✕";
+        removeBtn.addEventListener("click", () => removeWhatsappSubscriber(number));
+
+        chip.appendChild(removeBtn);
+        whatsappList.appendChild(chip);
+    });
+
+    if (whatsappEmptyNote) {
+        whatsappEmptyNote.classList.toggle("hidden", whatsappSubscribers.length > 0);
+    }
+}
+
+function saveWhatsappSubscribers() {
+    try {
+        localStorage.setItem(WHATSAPP_STORAGE_KEY, JSON.stringify(whatsappSubscribers));
+    } catch (err) {
+        console.warn("Could not save WhatsApp subscribers to localStorage.", err);
+    }
+}
+
+function removeWhatsappSubscriber(number) {
+    whatsappSubscribers = whatsappSubscribers.filter((n) => n !== number);
+    saveWhatsappSubscribers();
+    renderWhatsappList();
+    showToast(`Removed ${number} from WhatsApp alerts`);
+}
+
+async function subscribeWhatsapp() {
+    if (!whatsappInput) return;
+    const raw = whatsappInput.value.trim();
+
+    if (whatsappFormError) whatsappFormError.classList.add("hidden");
+
+    if (!isValidPhone(raw)) {
+        if (whatsappFormError) {
+            whatsappFormError.innerText = "Enter a valid number with country code, e.g. +919876543210";
+            whatsappFormError.classList.remove("hidden");
+        }
+        return;
+    }
+
+    const cleaned = raw.replace(/[\s-]/g, "");
+
+    if (whatsappSubscribers.includes(cleaned)) {
+        if (whatsappFormError) {
+            whatsappFormError.innerText = "That number is already subscribed.";
+            whatsappFormError.classList.remove("hidden");
+        }
+        return;
+    }
+
+    whatsappSubscribers.push(cleaned);
+    saveWhatsappSubscribers();
+    renderWhatsappList();
+    whatsappInput.value = "";
+    showToast(`✅ ${cleaned} will now get WhatsApp blockage alerts`);
+
+    // Tell the backend too, so it can message this number (silently ignored if backend is offline)
+    try {
+        await fetch("http://localhost:3000/api/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ number: cleaned })
+        });
+    } catch (err) {
+        console.warn("Backend not reachable — number saved locally only.", err);
+    }
+}
+
+if (whatsappSubscribeBtn) whatsappSubscribeBtn.addEventListener("click", subscribeWhatsapp);
+if (whatsappInput) {
+    whatsappInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") subscribeWhatsapp();
+    });
+}
+
+renderWhatsappList();
+
+// Called on transition into "danger" status — tries the real backend/Twilio send,
+// and falls back to a clearly-labelled demo message if that isn't set up yet.
+async function sendWhatsAppAlert(reading) {
+    if (whatsappSubscribers.length === 0) return;
+
+    const message = `⚠ Blockage/Flood Alert: Water level ${reading.waterLevel}%, flow rate ${reading.flowRate} L/min, near ${reading.location}. Please take action.`;
+
+    try {
+        const res = await fetch("http://localhost:3000/api/whatsapp-alert", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ numbers: whatsappSubscribers, message })
+        });
+
+        if (!res.ok) throw new Error("Backend responded with an error");
+
+        const data = await res.json();
+        if (data.demo) {
+            showToast(`📱 Demo mode: connect Twilio in server.js to actually send WhatsApp messages`);
+        } else {
+            showToast(`📱 WhatsApp alert sent to ${whatsappSubscribers.length} number(s)`);
+        }
+    } catch (err) {
+        console.warn("WhatsApp backend unavailable — showing demo notification instead.", err);
+        showToast(`📱 (Demo) Would WhatsApp ${whatsappSubscribers.length} number(s): "${message}"`);
+    }
+}
+
+// ============================================================
+// Email Alerts (mirrors the WhatsApp subscription pattern above)
+// ============================================================
+
+const emailInput = document.getElementById("emailInput");
+const emailSubscribeBtn = document.getElementById("emailSubscribeBtn");
+const emailFormError = document.getElementById("emailFormError");
+const emailList = document.getElementById("emailList");
+const emailEmptyNote = document.getElementById("emailEmptyNote");
+
+const EMAIL_STORAGE_KEY = "drainEmailSubscribers";
+let emailSubscribers = [];
+
+try {
+    emailSubscribers = JSON.parse(localStorage.getItem(EMAIL_STORAGE_KEY)) || [];
+} catch (err) {
+    emailSubscribers = [];
+}
+
+function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function renderEmailList() {
+    if (!emailList) return;
+    emailList.innerHTML = "";
+
+    emailSubscribers.forEach((email) => {
+        const chip = document.createElement("div");
+        chip.className = "whatsapp-chip";
+        chip.innerHTML = `<span>📧 ${email}</span>`;
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.title = "Remove";
+        removeBtn.innerText = "✕";
+        removeBtn.addEventListener("click", () => removeEmailSubscriber(email));
+
+        chip.appendChild(removeBtn);
+        emailList.appendChild(chip);
+    });
+
+    if (emailEmptyNote) emailEmptyNote.classList.toggle("hidden", emailSubscribers.length > 0);
+}
+
+function saveEmailSubscribers() {
+    try {
+        localStorage.setItem(EMAIL_STORAGE_KEY, JSON.stringify(emailSubscribers));
+    } catch (err) {
+        console.warn("Could not save email subscribers to localStorage.", err);
+    }
+}
+
+function removeEmailSubscriber(email) {
+    emailSubscribers = emailSubscribers.filter((e) => e !== email);
+    saveEmailSubscribers();
+    renderEmailList();
+    showToast(`Removed ${email} from email alerts`);
+}
+
+async function subscribeEmail() {
+    if (!emailInput) return;
+    const raw = emailInput.value.trim();
+
+    if (emailFormError) emailFormError.classList.add("hidden");
+
+    if (!isValidEmail(raw)) {
+        if (emailFormError) {
+            emailFormError.innerText = "Enter a valid email address.";
+            emailFormError.classList.remove("hidden");
+        }
+        return;
+    }
+
+    if (emailSubscribers.includes(raw)) {
+        if (emailFormError) {
+            emailFormError.innerText = "That email is already subscribed.";
+            emailFormError.classList.remove("hidden");
+        }
+        return;
+    }
+
+    emailSubscribers.push(raw);
+    saveEmailSubscribers();
+    renderEmailList();
+    emailInput.value = "";
+    showToast(`✅ ${raw} will now get email blockage alerts`);
+
+    try {
+        await fetch("http://localhost:3000/api/subscribe-email", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: raw })
+        });
+    } catch (err) {
+        console.warn("Backend not reachable — email saved locally only.", err);
+    }
+}
+
+if (emailSubscribeBtn) emailSubscribeBtn.addEventListener("click", subscribeEmail);
+if (emailInput) {
+    emailInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") subscribeEmail();
+    });
+}
+
+renderEmailList();
+
+async function sendEmailAlert(reading) {
+    if (emailSubscribers.length === 0) return;
+
+    const subject = "⚠ Blockage / Flood Alert — Smart Drainage System";
+    const message = `Water level ${reading.waterLevel}%, flow rate ${reading.flowRate} L/min, near ${reading.location}. Please take action.`;
+
+    try {
+        const res = await fetch("http://localhost:3000/api/email-alert", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ emails: emailSubscribers, subject, message })
+        });
+
+        if (!res.ok) throw new Error("Backend responded with an error");
+
+        const data = await res.json();
+        if (data.demo) {
+            showToast(`📧 Demo mode: connect an email service in server.js to actually send emails`);
+        } else {
+            showToast(`📧 Email alert sent to ${emailSubscribers.length} address(es)`);
+        }
+    } catch (err) {
+        console.warn("Email backend unavailable — showing demo notification instead.", err);
+        showToast(`📧 (Demo) Would email ${emailSubscribers.length} address(es): "${message}"`);
+    }
+}
+
+// ============================================================
+// CSV export — current reading + full alert history
+// ============================================================
+function exportCsvReport() {
+    const rows = [["Time", "Location", "Water Level (%)", "Flow Rate (L/min)", "Status"]];
+
+    let log = [];
+    try {
+        log = JSON.parse(localStorage.getItem("drainAlertHistory")) || [];
+    } catch (err) {
+        log = [];
+    }
+
+    log.forEach((entry) => {
+        rows.push([entry.time, entry.location, entry.waterLevel, entry.flowRate, entry.status]);
+    });
+
+    if (log.length === 0) {
+        rows.push(["No alert history yet — export again after a warning/danger event occurs.", "", "", "", ""]);
+    }
+
+    const csvContent = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `drainage-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    showToast("📄 CSV report downloaded");
+}
+
+const exportCsvBtn = document.getElementById("exportCsvBtn");
+if (exportCsvBtn) exportCsvBtn.addEventListener("click", exportCsvReport);
+
+
+function showTypingIndicator() {
+    const wrapper = document.createElement("div");
+    wrapper.classList.add("chat-message", "bot", "typing");
+
+    const avatar = document.createElement("span");
+    avatar.classList.add("chat-avatar");
+    avatar.innerText = "🤖";
+
+    const bubble = document.createElement("div");
+    bubble.classList.add("chat-bubble");
+
+    const textEl = document.createElement("div");
+    textEl.classList.add("chat-text");
+    textEl.innerHTML = "<span></span><span></span><span></span>";
+
+    bubble.appendChild(textEl);
+    wrapper.appendChild(avatar);
+    wrapper.appendChild(bubble);
+    chatMessages.appendChild(wrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return wrapper;
+}
+
+function getCurrentReading() {
+    const get = (id) => document.getElementById(id)?.innerText ?? "unknown";
+    return {
+        waterLevel: get("waterLevelText"),
+        flowRate: get("flowRate"),
+        rainStatus: get("rainStatus"),
+        blockageStatus: get("blockageStatus"),
+        location: get("location"),
+        status: get("status")
+    };
+}
+
+async function sendChatMessage() {
+    const text = chatInput.value.trim();
+    if (!text) return;
+
+    addChatMessage(text, "user");
+    chatHistory.push({ role: "user", content: text });
+    chatInput.value = "";
+    if (chatSuggestions) chatSuggestions.innerHTML = "";
+
+    const typingEl = showTypingIndicator();
+
+    try {
+        const res = await fetch("http://localhost:3000/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ history: chatHistory, reading: getCurrentReading() })
+        });
+
+        if (!res.ok) throw new Error("Backend not available");
+
+        const data = await res.json();
+        typingEl.remove();
+        addChatMessage(data.reply, "bot");
+        chatHistory.push({ role: "assistant", content: data.reply });
+
+    } catch (err) {
+        console.warn("Drain Assistant: backend unavailable, using fallback reply.", err);
+        typingEl.remove();
+        addChatMessage(fallbackReply(text), "bot");
+    }
+
+    renderSuggestions(DEFAULT_SUGGESTIONS);
+}
+
+function fallbackReply(question) {
+    const q = question.toLowerCase();
+    const reading = getCurrentReading();
+
+    // ---- Live sensor readings ----
+    if (q.includes("water level")) return `The current water level in the drain is ${reading.waterLevel}%. Anything above 80% is treated as danger level and can trigger a flood alert.`;
+    if (q.includes("flow rate") || q.includes("flow")) return `Current flow rate is ${reading.flowRate} L/min. A sudden drop in flow while water level is rising usually means a blockage further down the pipe.`;
+    if (q.includes("blockage")) return `Blockage status: ${reading.blockageStatus}. Suspected location: ${reading.location}. Sensors along the pipe compare readings to pinpoint roughly where the blockage is.`;
+    if (q.includes("rain")) return `Rain status: ${reading.rainStatus}. Rain data helps the system tell normal rainwater runoff apart from an actual blockage-caused flood risk.`;
+    if (q.includes("status") || (q.includes("alert") && !q.includes("module") && !q.includes("system"))) return `Overall system status right now: ${reading.status}. This combines water level, flow rate, rain, and blockage data.`;
+    if (q.includes("location")) return `The system reports the approximate blockage location as: ${reading.location}, based on which sensor along the pipe shows an abnormal reading.`;
+
+    // ---- About the project ----
+    if (q.includes("what is this") || q.includes("about") || q.includes("project") || q.includes("purpose") || q.includes("what does this do") || q.includes("goal")) {
+        return "This is a Smart Drainage System. It locates blockages inside the drain, and continuously tracks the rain rate and flow rate to detect flood risk early — sending an alert before the drain actually overflows.";
+    }
+
+    if (q.includes("how it work") || q.includes("how does it work") || q.includes("how it works") || q.includes("working")) {
+        return "It works in 3 parts: (1) it locates blockages using water level readings along the pipe, (2) it measures flow rate to see how fast water is moving, and (3) it tracks rain rate to know if rain is causing the rise or a blockage is. When flow rate drops while water level rises with little rain, that's flagged as a blockage and an alert is sent. Ask me 'how do the sensors work' if you want each sensor explained one by one.";
+    }
+
+    // ---- Individual sensor explanations (working + role in the project) ----
+    if (q.includes("ultrasonic") || q.includes("water level sensor") || (q.includes("water") && q.includes("sensor"))) {
+        return "Ultrasonic Water Level Sensor — how it works: it sends out a sound pulse and times how long the echo takes to bounce back off the water surface; that time converts directly into water height inside the drain. Use in this project: it's the main way the system locates a blockage — sensors placed at different points along the pipe are compared, and the one showing an abnormal rise closest to a drop in flow marks roughly where the blockage is.";
+    }
+
+    if (q.includes("flow sensor") || q.includes("flow rate sensor") || (q.includes("flow") && q.includes("sensor"))) {
+        return "Flow Rate Sensor — how it works: water passing through it spins a small internal turbine (or is measured electromagnetically), and the spin rate is converted into litres per minute. Use in this project: it's the key blockage signal — if water level is rising but flow rate is dropping, water is piling up instead of draining, which strongly indicates a blockage rather than just rain.";
+    }
+
+    if (q.includes("rain sensor") || q.includes("rain rate sensor") || (q.includes("rain") && q.includes("sensor"))) {
+        return "Rain Rate Sensor — how it works: it detects raindrops (via a resistive/capacitive plate or tipping-bucket mechanism) and converts drop frequency into a rain rate in mm/h. Use in this project: it separates true blockages from ordinary weather — if water is rising AND rain rate is high, it's probably just rain; if water is rising with little or no rain, that's flagged as a blockage.";
+    }
+
+    if (q.includes("gsm") || q.includes("wifi") || q.includes("alert module") || q.includes("sms")) {
+        return "WiFi / GSM Alert Module — how it works: once the system decides a reading is dangerous, this module pushes that alert over WiFi to this dashboard in real time (and can send SMS over GSM as backup where there's no WiFi). Use in this project: it's what actually gets the warning to a person in time — without it, the sensors could detect a flood risk but nobody would know until it was too late.";
+    }
+
+    if (q.includes("sensor")) {
+        return "The system uses 3 sensors, each with its own job: (1) Ultrasonic Water Level Sensor — measures how high water is in the drain, and is what locates a blockage. (2) Flow Rate Sensor — measures how fast water is moving; a drop here while water level rises signals a blockage. (3) Rain Rate Sensor — measures rainfall intensity, so the system can tell real blockages apart from normal rain runoff. A WiFi/GSM module then sends the alert once these combine into a danger reading. Ask me about any one of them by name for more detail (e.g. 'how does the flow sensor work').";
+    }
+
+    if (q.includes("use of") || q.includes("uses of") || q.includes("used for") || q.includes("application") || q.includes("real world") || q.includes("where can this be used") || q.includes("why is this useful") || q.includes("benefit")) {
+        return "Real-world uses of this project: (1) Municipal & city drainage — helps corporations catch blockages before roads flood. (2) Low-lying residential areas & housing societies — early warning before water enters homes. (3) Highways, underpasses & subways — these flood fast and cause accidents; early alerts give time to close them off. (4) Industrial areas & IT parks — protects basements and equipment from water damage. (5) Disaster management teams — live area-wide flood-risk data (via the Area Map) helps prioritize where to send help first. In short, it turns a normally invisible, manual problem — someone noticing a drain is blocked only after it floods — into an early, automatic warning.";
+    }
+
+    if (q.includes("feature")) {
+        return "Key features: real-time water level & flow rate monitoring, automatic blockage detection with location estimate, rain-rate-aware flood risk analysis, nearby area flood detection, a clickable area sensor map, WhatsApp blockage alerts, a live sensor map, and an AI-generated alert summary — all shown on this dashboard.";
+    }
+
+    if (q.includes("whatsapp") || q.includes("sms") || q.includes("subscribe") || q.includes("notify") || q.includes("phone number")) {
+        return `You can subscribe a phone number in the "WhatsApp Blockage Alerts" card on the dashboard — enter it with the country code (e.g. +919876543210) and hit Subscribe. The moment a blockage or flood risk is detected, that number automatically gets a WhatsApp message. Currently ${whatsappSubscribers.length} number(s) subscribed.`;
+    }
+
+    if (q.includes("nearby") || q.includes("near me") || q.includes("surrounding") || q.includes("other area") || q.includes("other areas") || q.includes("map")) {
+        const names = nearbyAreas.map((a, i) => `${a.name} (${nearbyState[i]})`).join(", ");
+        return `The Area Sensor Map shows live flood risk (Safe/Watch/Danger) right on each pin. Click any location — this drain or a nearby one — to open its own page with water level, flow rate, rain rate, and which sensor triggered the risk. Right now: ${names}. Scroll to "Area Sensor Map" and click a pin.`;
+    }
+
+    if (q.includes("prevent") || q.includes("flood")) {
+        return "The system helps prevent flooding by catching problems early: it watches water level and flow rate continuously, detects blockages before they cause overflow, and sends an alert the moment risk crosses a safe threshold — giving time to clear the drain before it floods.";
+    }
+
+    if (q.includes("team") || q.includes("who made") || q.includes("who built") || q.includes("creator") || q.includes("developer")) {
+        return "This project was built by Anshul Jaksani and Sannith Dasari.";
+    }
+
+    if (q.includes("hi") || q.includes("hello") || q.includes("hey")) {
+        return "Hey! I'm the assistant for the Smart Drain Blockage Locator & Flood Alert System. Ask me what the project does, how the sensors work, or check the live water level, flow rate, or blockage status.";
+    }
+
+    if (q.includes("thank")) return "You're welcome! Let me know if you'd like to know more about the sensors, features, or the live drain status.";
+
+    return "I can help with this Smart Drain Blockage Locator & Flood Alert System — ask me what the project is, how it works, what sensors it uses, or the current water level, flow rate, blockage status, or rain status.";
+}
+
+    </script>
+
+
+</body>
+</html>

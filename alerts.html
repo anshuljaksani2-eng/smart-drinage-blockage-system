@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Alert history, analytics, and priority overview for the Kamareddy Smart Drainage System.">
+
+    <title>Alert History & Analytics — Smart Drainage System</title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+    <header>
+        <h1>📊 Alert History & Analytics</h1>
+        <p>Every blockage / flood-risk event, and which locations need attention most</p>
+    </header>
+
+    <nav>
+        <ul>
+            <li><a href="index.html">← Dashboard</a></li>
+            <li><a href="index.html#places-map">Area Map</a></li>
+            <li><a href="report.html">Report a Blockage</a></li>
+        </ul>
+    </nav>
+
+    <section id="analytics-section">
+        <div class="card">
+            <h2>Summary</h2>
+            <div class="stat-grid" id="summaryStats"></div>
+        </div>
+
+        <div class="card">
+            <h2>Alerts Over Time</h2>
+            <canvas id="alertsChart" height="90"></canvas>
+        </div>
+
+        <div class="card">
+            <h2>🚨 Priority View — All Locations</h2>
+            <p class="diagram-note">Sorted worst-risk first, for quick decision-making.</p>
+            <div class="priority-table-wrap">
+                <table class="priority-table" id="priorityTable">
+                    <thead>
+                        <tr><th>Location</th><th>Water Level</th><th>Flow Rate</th><th>Rain Rate</th><th>Status</th></tr>
+                    </thead>
+                    <tbody id="priorityTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Full Alert Log</h2>
+            <button id="exportCsvBtn2" class="export-btn">⬇ Export CSV</button>
+            <button id="clearLogBtn" class="export-btn clear-btn">🗑️ Clear Log</button>
+            <div class="priority-table-wrap" style="margin-top:16px;">
+                <table class="priority-table" id="logTable">
+                    <thead>
+                        <tr><th>Time</th><th>Location</th><th>Water Level</th><th>Flow Rate</th><th>Status</th></tr>
+                    </thead>
+                    <tbody id="logTableBody"></tbody>
+                </table>
+            </div>
+            <p class="diagram-note" id="logEmptyNote">No alerts logged yet. This page shares data with the dashboard through your browser's local storage, so: (1) make sure you've opened <a href="index.html">index.html</a> in this same browser first, (2) open both pages the same way — either both via Live Server, or both by double-clicking the file — mixing the two won't share data, and (3) it can take a minute or two for a real warning/danger reading to occur naturally. To skip the wait, go to the dashboard's "Export Report" card and click "🧪 Simulate Test Alert" — it logs an entry here instantly.</p>
+        </div>
+    </section>
+
+    <footer>
+        <h3>Smart Drainage System</h3>
+        <p>Monitoring Kamareddy's Drains, Safer Streets for All © <span id="year"></span></p>
+    </footer>
+
+    <button id="themeToggle" class="theme-toggle" title="Toggle dark mode">🌙</button>
+
+    <script>
+        document.getElementById("year").innerText = new Date().getFullYear();
+
+        const themeToggle = document.getElementById("themeToggle");
+        if (localStorage.getItem("drainDashboardTheme") === "dark") document.body.classList.add("dark");
+        themeToggle.addEventListener("click", () => {
+            document.body.classList.toggle("dark");
+            localStorage.setItem("drainDashboardTheme", document.body.classList.contains("dark") ? "dark" : "light");
+        });
+
+        function loadLog() {
+            try {
+                return JSON.parse(localStorage.getItem("drainAlertHistory")) || [];
+            } catch (err) { return []; }
+        }
+
+        function loadPlaces() {
+            try {
+                const stored = JSON.parse(localStorage.getItem("drainPlaceData"));
+                if (Array.isArray(stored) && stored.length === 5) return stored;
+            } catch (err) { /* fall through */ }
+            return [];
+        }
+
+        function renderSummary(log) {
+            const total = log.length;
+            const dangerCount = log.filter(e => e.status === "danger").length;
+            const counts = {};
+            log.forEach(e => { counts[e.location] = (counts[e.location] || 0) + 1; });
+            const worst = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+
+            const summary = document.getElementById("summaryStats");
+            summary.innerHTML = `
+                <div class="stat-tile"><div class="value">${total}</div><div class="label">Total Alerts</div></div>
+                <div class="stat-tile"><div class="value">${dangerCount}</div><div class="label">Danger Events</div></div>
+                <div class="stat-tile"><div class="value">${worst ? worst[0] : "—"}</div><div class="label">Most-Affected Location</div></div>
+                <div class="stat-tile"><div class="value">${worst ? worst[1] : 0}</div><div class="label">Alerts There</div></div>
+            `;
+        }
+
+        let chartInstance = null;
+        function renderChart(log) {
+            try {
+                const byDay = {};
+                log.forEach(e => {
+                    const day = e.time.slice(0, 10);
+                    byDay[day] = (byDay[day] || 0) + 1;
+                });
+                const labels = Object.keys(byDay).sort();
+                const data = labels.map(d => byDay[d]);
+
+                const ctx = document.getElementById("alertsChart");
+                if (!ctx || typeof Chart === "undefined") return;
+
+                if (chartInstance) {
+                    chartInstance.destroy();
+                    chartInstance = null;
+                }
+
+                chartInstance = new Chart(ctx, {
+                    type: "bar",
+                    data: {
+                        labels: labels.length ? labels : ["No data yet"],
+                        datasets: [{
+                            label: "Alerts per day",
+                            data: data.length ? data : [0],
+                            backgroundColor: "rgba(0,102,204,0.5)"
+                        }]
+                    },
+                    options: { responsive: true, plugins: { legend: { display: false } } }
+                });
+            } catch (err) {
+                console.warn("Alerts chart failed to render (rest of the page still works):", err);
+            }
+        }
+
+        function renderPriorityTable() {
+            const places = loadPlaces();
+            const body = document.getElementById("priorityTableBody");
+            body.innerHTML = "";
+
+            if (places.length === 0) {
+                body.innerHTML = `<tr><td colspan="5">No data yet — open index.html in this same browser first (and leave it open in a tab), then come back here.</td></tr>`;
+                return;
+            }
+
+            const riskOrder = { danger: 0, warning: 1, normal: 2 };
+            const sorted = [...places].sort((a, b) => riskOrder[a.risk] - riskOrder[b.risk]);
+
+            sorted.forEach(p => {
+                const label = p.risk === "danger" ? "⚠ Danger" : p.risk === "warning" ? "⚠ Watch" : "✅ Safe";
+                const tr = document.createElement("tr");
+                tr.className = `priority-row-${p.risk}`;
+                tr.innerHTML = `<td>${p.name}</td><td>${p.waterLevel}%</td><td>${p.flowRate} L/min</td><td>${p.rainRate} mm/h</td><td><span class="status-badge ${p.risk}">${label}</span></td>`;
+                body.appendChild(tr);
+            });
+        }
+
+        function renderLogTable(log) {
+            const body = document.getElementById("logTableBody");
+            body.innerHTML = "";
+            const emptyNote = document.getElementById("logEmptyNote");
+            emptyNote.classList.toggle("hidden", log.length > 0);
+
+            [...log].reverse().forEach(entry => {
+                const label = entry.status === "danger" ? "⚠ Danger" : "⚠ Watch";
+                const tr = document.createElement("tr");
+                const time = new Date(entry.time).toLocaleString();
+                tr.innerHTML = `<td>${time}</td><td>${entry.location}</td><td>${entry.waterLevel}%</td><td>${entry.flowRate} L/min</td><td><span class="status-badge ${entry.status}">${label}</span></td>`;
+                body.appendChild(tr);
+            });
+        }
+
+        function exportCsv() {
+            const log = loadLog();
+            const rows = [["Time", "Location", "Water Level (%)", "Flow Rate (L/min)", "Status"]];
+            log.forEach(e => rows.push([e.time, e.location, e.waterLevel, e.flowRate, e.status]));
+            if (log.length === 0) rows.push(["No alert history yet", "", "", "", ""]);
+
+            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `drainage-alert-log-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        function safeRun(fn, label) {
+            try {
+                fn();
+            } catch (err) {
+                console.warn(`${label} failed to render (rest of the page still works):`, err);
+            }
+        }
+
+        function renderAll() {
+            const log = loadLog();
+            safeRun(() => renderSummary(log), "Summary");
+            safeRun(() => renderChart(log), "Chart");
+            safeRun(() => renderPriorityTable(), "Priority table");
+            safeRun(() => renderLogTable(log), "Log table");
+        }
+
+        document.getElementById("exportCsvBtn2").addEventListener("click", exportCsv);
+        document.getElementById("clearLogBtn").addEventListener("click", () => {
+            if (confirm("Clear the entire alert history log? This cannot be undone.")) {
+                localStorage.removeItem("drainAlertHistory");
+                renderAll();
+            }
+        });
+
+        renderAll();
+        setInterval(renderAll, 5000);
+    </script>
+
+</body>
+</html>

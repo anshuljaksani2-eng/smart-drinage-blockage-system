@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Report a drain blockage near you in Kamareddy — helps the Smart Drainage System even in areas without sensors.">
+
+    <title>Report a Blockage — Smart Drainage System</title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>📢 Report a Blockage</h1>
+        <p>See a blocked drain or waterlogging? Let people nearby know — even where there's no sensor yet.</p>
+    </header>
+
+    <nav>
+        <ul>
+            <li><a href="index.html">← Dashboard</a></li>
+            <li><a href="alerts.html">Alert History</a></li>
+        </ul>
+    </nav>
+
+    <section id="report-section">
+        <div class="card">
+            <h2>Submit a Report</h2>
+
+            <div class="report-form">
+                <label for="reportName">Your name (optional)</label>
+                <input type="text" id="reportName" placeholder="e.g. Ramesh">
+
+                <label for="reportLocation">Location *</label>
+                <input type="text" id="reportLocation" placeholder="e.g. Ashok Nagar, near bus stop">
+
+                <label for="reportDesc">What did you see? *</label>
+                <textarea id="reportDesc" rows="4" placeholder="e.g. Drain overflowing onto the main road, water knee-deep"></textarea>
+
+                <label for="reportSeverity">How bad is it?</label>
+                <select id="reportSeverity">
+                    <option value="minor">Minor — slow drainage</option>
+                    <option value="moderate">Moderate — visible waterlogging</option>
+                    <option value="severe">Severe — flooding / road blocked</option>
+                </select>
+
+                <button id="reportSubmitBtn" class="export-btn">Submit Report</button>
+                <p id="reportFormError" class="whatsapp-error hidden"></p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Recent Reports</h2>
+            <div class="report-list" id="reportList"></div>
+            <p class="diagram-note" id="reportEmptyNote">No reports submitted yet. Be the first!</p>
+        </div>
+    </section>
+
+    <footer>
+        <h3>Smart Drainage System</h3>
+        <p>Monitoring Kamareddy's Drains, Safer Streets for All © <span id="year"></span></p>
+    </footer>
+
+    <button id="themeToggle" class="theme-toggle" title="Toggle dark mode">🌙</button>
+
+    <script>
+        document.getElementById("year").innerText = new Date().getFullYear();
+
+        const themeToggle = document.getElementById("themeToggle");
+        if (localStorage.getItem("drainDashboardTheme") === "dark") document.body.classList.add("dark");
+        themeToggle.addEventListener("click", () => {
+            document.body.classList.toggle("dark");
+            localStorage.setItem("drainDashboardTheme", document.body.classList.contains("dark") ? "dark" : "light");
+        });
+
+        const REPORTS_KEY = "drainUserReports";
+
+        function loadReports() {
+            try {
+                return JSON.parse(localStorage.getItem(REPORTS_KEY)) || [];
+            } catch (err) { return []; }
+        }
+
+        function saveReports(list) {
+            localStorage.setItem(REPORTS_KEY, JSON.stringify(list));
+        }
+
+        function renderReports() {
+            const reports = loadReports();
+            const list = document.getElementById("reportList");
+            const emptyNote = document.getElementById("reportEmptyNote");
+            list.innerHTML = "";
+            emptyNote.classList.toggle("hidden", reports.length > 0);
+
+            [...reports].reverse().forEach((r) => {
+                const sevLabel = { minor: "🟡 Minor", moderate: "🟠 Moderate", severe: "🔴 Severe" }[r.severity] || r.severity;
+                const item = document.createElement("div");
+                item.className = "nearby-item report-item";
+                item.innerHTML = `
+                    <div class="area-info">
+                        <span class="area-name">${r.location} <span class="report-severity">${sevLabel}</span></span>
+                        <span class="area-meta">${r.description}</span>
+                        <span class="area-meta">— ${r.name || "Anonymous"} · ${new Date(r.time).toLocaleString()}</span>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function submitReport() {
+            const name = document.getElementById("reportName").value.trim();
+            const location = document.getElementById("reportLocation").value.trim();
+            const description = document.getElementById("reportDesc").value.trim();
+            const severity = document.getElementById("reportSeverity").value;
+            const errorEl = document.getElementById("reportFormError");
+
+            errorEl.classList.add("hidden");
+
+            if (!location || !description) {
+                errorEl.innerText = "Please fill in both Location and a description of what you saw.";
+                errorEl.classList.remove("hidden");
+                return;
+            }
+
+            const reports = loadReports();
+            reports.push({ name, location, description, severity, time: new Date().toISOString() });
+            saveReports(reports);
+
+            document.getElementById("reportLocation").value = "";
+            document.getElementById("reportDesc").value = "";
+            document.getElementById("reportName").value = "";
+
+            renderReports();
+        }
+
+        document.getElementById("reportSubmitBtn").addEventListener("click", submitReport);
+        renderReports();
+    </script>
+
+</body>
+</html>
